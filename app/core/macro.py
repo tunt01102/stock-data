@@ -410,6 +410,6 @@ def load_all():
         "sbv_live": rj("sbv_live"), "nso_cpi": rd("nso_cpi"),
         "vnindex": month_end(idx), "vnindex_last": idx[-1] if idx else None,
         "vnreal": month_end(sec), "vnreal_last": sec[-1] if sec else None,
-        "bank_rates": rd("bank_rates"),
+        "bank_rates": rd("bank_rates"), "bank_ranges": rj("curated_sbv_bank_ranges"),
         "status": store.status().get("macro", {}), "links": LINKS,
     }

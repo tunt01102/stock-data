@@ -499,6 +499,11 @@ async function renderMacro() {
   const fxDiff = fxT && fxL ? (fxT.transfer / +fxL.value - 1) * 100 : null;
   const reL = M.vnreal_last, vnreal = M.vnreal || [];
   const bank = M.bank_rates || [], bankL = last(bank);
+  const ranges = (M.bank_ranges && M.bank_ranges.rows) || [], rgL = last(ranges);
+  const rgLabel = (r, i) => i === ranges.length - 1 && !r.period.endsWith("-12")
+    ? `${r.period.slice(5)}/${r.period.slice(0, 4)} (${LANG === "vi" ? "mới nhất" : "latest"})`
+    : (LANG === "vi" ? "cuối " : "end-") + r.period.slice(0, 4);
+  const rng = (a, b) => { if (Array.isArray(a)) [a, b] = a; if (a == null) return "–"; return a === b || b == null ? num(a, 1) + "%" : `${num(a, 1)}–${num(b, 1)}%`; };
   const reYtd = (() => { const y = today.slice(0, 4), prev = vnreal.filter(r => r.period < y + "-01"); const b = last(prev);
     return reL && b ? (+reL.close / b.value - 1) * 100 : null; })();
   grid.innerHTML = [
@@ -525,12 +530,20 @@ async function renderMacro() {
       `<h4 style="margin:10px 0 4px">${t("vs_vnindex")}</h4><div class="chartbox"><canvas id="cm_vnreal2"></canvas></div>
        <p class="caption">${t("source")}: ${link(M.links.vnreal, "VNDirect")} · ${LANG === "vi" ? "đối chiếu" : "checked vs"} ${link("https://iboard.ssi.com.vn/", "SSI")}, ${link("https://banggia.vps.com.vn/", "VPS")} · ${link("https://www.hsx.vn/", "HOSE")}</p>`),
     card("bank", t("mk_bank"), (st.bank && !st.bank.ok ? `<div class="banner">${t("mk_err", { e: esc(st.bank.error || ""), p: bankL ? bankL.period : "–" })}</div>` : "") +
-      `<div class="kv"><span>${t("lending")}: <b>${bankL ? num(bankL.lending, 2) + "%" : "–"}</b></span><span>${t("deposit")}: <b>${bankL ? num(bankL.deposit, 2) + "%" : "–"}</b></span>
+      `<h4 style="margin:6px 0 4px">${t("bank_range_title")}</h4>
+       <div class="kv">${rgL ? `<span>${esc(rgLabel(rgL, ranges.length - 1))}: ${t("lending")} <b>${rng(rgL.lending_min, rgL.lending_max)}</b></span><span>${t("deposit")} 6–12 ${LANG === "vi" ? "tháng" : "m"} <b>${rng(rgL.dep_6_12m)}</b></span>` : "–"}
+       <span class="badge cur">${t("curated")} · ${t("checked_on", { d: dmy(M.bank_ranges && M.bank_ranges.as_of) })}</span></div>`,
+      `<details><summary>${t("bank_range_rows")}</summary><div class="tablewrap"><table class="grid small"><thead><tr><th>${t("period")}</th><th>${t("lending")}</th><th>1–6</th><th>6–12</th><th>12–24</th><th>&gt;24</th><th class="l">${t("source")}</th></tr></thead><tbody>${ranges.map((r, i) => [r, i]).reverse().map(([r, i]) => `<tr><td>${esc(rgLabel(r, i))}${r.note ? ` <span class="info" title="${esc(r.note)}">!</span>` : ""}</td><td>${rng(r.lending_min, r.lending_max)}</td><td>${rng(r.dep_1_6m)}</td><td>${rng(r.dep_6_12m)}</td><td>${rng(r.dep_12_24m)}</td><td>${rng(r.dep_over_24m)}</td><td class="l"><a href="${r.official_url}" target="_blank" rel="noopener" title="${esc(r.source_title)}">${t("sbv_doc")}</a></td></tr>`).join("")}</tbody></table></div>
+       ${ranges.map((r, i) => r.note ? `<p class="caption">${esc(rgLabel(r, i))}: ${esc(r.note)}</p>` : "").join("")}</details>
+       <p class="caption">${t("bank_range_note")}</p>
+       <h4 style="margin:12px 0 4px">${t("bank_avg_title")}</h4>
+       <div class="kv"><span>${t("lending")}: <b>${bankL ? num(bankL.lending, 2) + "%" : "–"}</b></span><span>${t("deposit")}: <b>${bankL ? num(bankL.deposit, 2) + "%" : "–"}</b></span>
        <span>${t("spread")}: <b>${bankL && bankL.spread !== "" ? num(bankL.spread, 2) + " " + (LANG === "vi" ? "điểm %" : "pp") : "–"}</b></span>
-       <span>${t("year")} ${bankL ? bankL.period : "–"}</span><span>${t("xcheck")}: ${xbadge("NA")}</span></div>`,
-      `<details><summary>${t("rows_by_year")}</summary><table class="grid small"><thead><tr><th>${t("year")}</th><th>${t("lending")}</th><th>${t("deposit")}</th><th>${t("spread")}</th></tr></thead><tbody>${bank.slice().reverse().map(r => `<tr><td>${r.period}</td><td>${num(r.lending, 2)}%</td><td>${num(r.deposit, 2)}%</td><td>${num(r.spread, 2)}</td></tr>`).join("")}</tbody></table></details>
+       <span>${t("year")} ${bankL ? bankL.period : "–"}</span><span>${t("xcheck")}: ${xbadge("NA")}</span></div>
+       <div class="chartbox"><canvas id="cm_bank2"></canvas></div>
+       <details><summary>${t("rows_by_year")}</summary><table class="grid small"><thead><tr><th>${t("year")}</th><th>${t("lending")}</th><th>${t("deposit")}</th><th>${t("spread")}</th></tr></thead><tbody>${bank.slice().reverse().map(r => `<tr><td>${r.period}</td><td>${num(r.lending, 2)}%</td><td>${num(r.deposit, 2)}%</td><td>${num(r.spread, 2)}</td></tr>`).join("")}</tbody></table></details>
        <p class="caption">${t("bank_note")}</p>
-       <p class="caption">${t("source")}: ${link(M.links.wb_lend, "World Bank – " + t("lending"))} · ${link(M.links.wb_dep, "World Bank – " + t("deposit"))} (IMF IFS) · ${LANG === "vi" ? "Lãi suất điều hành xem ở thẻ" : "Policy rates: see the card"} "${t("mk_sbv")}"</p>`),
+       <p class="caption">${t("source")}: ${link("https://www.sbv.gov.vn/", "Ngân hàng Nhà nước")} (${LANG === "vi" ? "khoảng lãi suất" : "rate ranges"}) · ${link(M.links.wb_lend, "World Bank – " + t("lending"))} · ${link(M.links.wb_dep, "World Bank – " + t("deposit"))} (IMF IFS) · ${LANG === "vi" ? "Lãi suất điều hành xem ở thẻ" : "Policy rates: see the card"} "${t("mk_sbv")}"</p>`),
     card("gdp", t("mk_gdp"), staleNote("gdp", gqL ? gqL.period : null, 99) + `<div class="kv"><span>${t("quarterly")}: <b>${gqL ? num(gqL.gdp_yoy_pct, 2) + "%" : "–"}</b> (${gqL ? gqL.period : "–"}) ${gqL ? link(gqL.source_url, "NSO") : ""}</span>
       <span class="badge cur">${t("curated")} · ${t("checked_on", { d: dmy(M.gdp_quarterly && M.gdp_quarterly.as_of) })}</span></div>`,
       `<details><summary>${t("gdp_check")}</summary><table class="grid small"><thead><tr><th>${t("year")}</th><th>World Bank</th><th>NSO</th><th>${t("xcheck")}</th></tr></thead><tbody>${(M.gdp_annual || []).map(r => `<tr><td>${r.period}</td><td>${num(r.value)}%</td><td>${r.xcheck_value ? num(r.xcheck_value) + "%" : "–"}</td><td>${xbadge(r.xcheck)}</td></tr>`).join("")}</tbody></table>
@@ -574,7 +587,12 @@ async function renderMacro() {
       { label: "VN-Index", data: labs.map(p => 100 * vi[p] / vi[labs[0]]), borderColor: C[1] }] },
       options: Object.assign(opt("", 1), { plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 1)}` } } } }) });
   }
-  mkChart("cm_bank", { type: "line", data: { labels: bank.map(r => r.period), datasets: [
+  // SBV publishes min-max ranges only: draw floating bars, never a midpoint line
+  mkChart("cm_bank", { type: "bar", data: { labels: ranges.map(rgLabel), datasets: [
+    { label: t("lending"), data: ranges.map(r => r.lending_min == null ? null : [r.lending_min, r.lending_max]), backgroundColor: C[0], borderRadius: 2, maxBarThickness: 22 },
+    { label: t("deposit") + " 6–12 " + (LANG === "vi" ? "tháng" : "m"), data: ranges.map(r => r.dep_6_12m), backgroundColor: C[1], borderRadius: 2, maxBarThickness: 22 }] },
+    options: { scales: { y: { min: 0 } }, plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => { const v = c.raw; return v ? `${c.dataset.label}: ${rng(v)}` : `${c.dataset.label}: –`; } } } } } });
+  mkChart("cm_bank2", { type: "line", data: { labels: bank.map(r => r.period), datasets: [
     { label: t("lending"), data: bank.map(r => r.lending === "" ? null : +r.lending), borderColor: C[0] },
     { label: t("deposit"), data: bank.map(r => r.deposit === "" ? null : +r.deposit), borderColor: C[1] }] },
     options: Object.assign(opt("%", 2), { scales: { x: {} }, plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 2)}%` } } } }) });

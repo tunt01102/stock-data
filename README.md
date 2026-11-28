@@ -101,7 +101,7 @@ Key chỉ được lưu trên máy bạn và chỉ gửi tới nhà cung cấp A
 | Báo cáo tài chính theo quý | VNDirect | – |
 | Lạm phát (CPI) | **Cục Thống kê** (nso.gov.vn), thông cáo hằng tháng – đủ 106/106 tháng từ 2018 | IMF, World Bank |
 | Lãi suất điều hành, liên ngân hàng | **Ngân hàng Nhà nước** (sbv.gov.vn) | bảng các quyết định điều chỉnh từ 2018 |
-| Lãi suất cho vay, tiền gửi bình quân (theo năm) | World Bank (số liệu gốc IMF IFS, từ NHNN); thường chậm 1–3 năm | – (chưa có nguồn thứ hai) |
+| Lãi suất cho vay, tiền gửi của ngân hàng thương mại | **Ngân hàng Nhà nước**: khoảng lãi suất bình quân các NHTM (báo cáo thường niên, báo cáo "Diễn biến lãi suất" hằng tháng), cuối năm 2020–2025 và tháng mới nhất | World Bank (bình quân năm, số liệu gốc IMF IFS), chỉ đến 2023 vì Việt Nam ngừng báo cáo cho IMF; hai thước đo khác nhau nên hiển thị riêng |
 | Tỷ giá | **Ngân hàng Nhà nước** (tỷ giá trung tâm hằng ngày từ 2018) | IMF, World Bank, Vietcombank |
 | GDP | **Cục Thống kê** (thông cáo quý) | World Bank |
 | Giá vàng | **Chỉ số giá vàng của Cục Thống kê** | Giá vàng miếng SJC (qua webgia.com), giá thế giới (IMF) |

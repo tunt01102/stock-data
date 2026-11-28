@@ -1,0 +1,176 @@
+{
+ "as_of": "2026-11-29",
+ "note": "Khoảng lãi suất VND bình quân của NHTM trong nước do NHNN công bố (chỉ tiêu 'Diễn biến lãi suất của tổ chức tín dụng đối với khách hàng', Lịch phổ biến thông tin thống kê ngành Ngân hàng, công bố hằng tháng). NHNN chỉ công bố KHOẢNG (thấp nhất-cao nhất), không công bố một con số bình quân; trung điểm của khoảng không phải là lãi suất bình quân. Cho vay = khoản vay mới và cũ còn dư nợ. Số liệu cuối năm lấy từ Báo cáo thường niên NHNN (2020-2024) và báo cáo tháng 12/2025; dòng cuối là tháng mới nhất NHNN đã công bố. Mọi số đọc trực tiếp từ văn bản gốc ngày 2026-11-29. Thiếu 2018-2019: chưa tìm được văn bản gốc trên sbv.gov.vn. Đây là thước đo khác với lãi suất bình quân năm của World Bank/IMF nên không nối hai chuỗi.",
+ "rows": [
+  {
+   "period": "2020-12",
+   "label": "cuối 2020",
+   "lending_min": null,
+   "lending_max": null,
+   "dep_1_6m": [
+    3.2,
+    3.9
+   ],
+   "dep_6_12m": [
+    4.0,
+    6.0
+   ],
+   "dep_12_24m": [
+    5.6,
+    6.8
+   ],
+   "dep_over_24m": null,
+   "source_title": "Báo cáo thường niên NHNN 2020 (Annual Report 2020), mục Interest rate developments",
+   "official_url": "https://sbv.gov.vn/documents/d/sbv_portal/481651",
+   "note": "Báo cáo 2020 không nêu khoảng lãi suất cho vay, chỉ ghi lãi suất cho vay bình quân giảm 1%/năm so với cuối 2019; kỳ hạn trên 12 tháng gộp chung (5,6-6,8%), ghi ở cột 12-24 tháng."
+  },
+  {
+   "period": "2021-12",
+   "label": "cuối 2021",
+   "lending_min": 7.6,
+   "lending_max": 9.2,
+   "dep_1_6m": [
+    3.3,
+    3.5
+   ],
+   "dep_6_12m": [
+    4.2,
+    5.7
+   ],
+   "dep_12_24m": [
+    5.3,
+    6.5
+   ],
+   "dep_over_24m": [
+    6.1,
+    6.9
+   ],
+   "source_title": "Báo cáo thường niên NHNN 2021, mục Interest rate developments",
+   "official_url": "https://sbv.gov.vn/documents/d/sbv_portal/532439"
+  },
+  {
+   "period": "2022-12",
+   "label": "cuối 2022",
+   "lending_min": 9.0,
+   "lending_max": 10.7,
+   "dep_1_6m": [
+    5.3,
+    5.8
+   ],
+   "dep_6_12m": [
+    6.2,
+    7.6
+   ],
+   "dep_12_24m": [
+    6.0,
+    7.4
+   ],
+   "dep_over_24m": [
+    6.9,
+    7.2
+   ],
+   "source_title": "Báo cáo thường niên NHNN 2022, mục Interest rate",
+   "official_url": "https://sbv.gov.vn/documents/d/sbv_portal/579335",
+   "note": "Báo cáo 2022 nêu thêm: lãi suất tiền gửi VND bình quân 5,42%/năm, cho vay bình quân 10,19%/năm (cuối 2022)."
+  },
+  {
+   "period": "2023-12",
+   "label": "cuối 2023",
+   "lending_min": 8.0,
+   "lending_max": 10.1,
+   "dep_1_6m": [
+    2.9,
+    3.7
+   ],
+   "dep_6_12m": [
+    6.0,
+    6.6
+   ],
+   "dep_12_24m": [
+    7.2,
+    8.1
+   ],
+   "dep_over_24m": [
+    7.4,
+    7.5
+   ],
+   "source_title": "Báo cáo thường niên NHNN 2023, mục VND Interest rate",
+   "official_url": "https://sbv.gov.vn/documents/d/sbv_portal/590044",
+   "note": "Kỳ hạn 6-12 tháng (6,0-6,6%) và trên 12 tháng ghi đúng nguyên văn báo cáo nhưng cao bất thường so với kỳ hạn 1-6 tháng (2,9-3,7%) và mặt bằng cuối 2023; chưa tìm được văn bản tháng 12/2023 của NHNN để đối chiếu."
+  },
+  {
+   "period": "2024-12",
+   "label": "cuối 2024",
+   "lending_min": 6.7,
+   "lending_max": 9.0,
+   "dep_1_6m": [
+    3.1,
+    4.0
+   ],
+   "dep_6_12m": [
+    4.4,
+    5.2
+   ],
+   "dep_12_24m": [
+    5.0,
+    5.9
+   ],
+   "dep_over_24m": [
+    6.8,
+    7.2
+   ],
+   "source_title": "Báo cáo thường niên NHNN 2024, mục Lãi suất VND",
+   "official_url": "https://www.sbv.gov.vn/documents/20117/4205330/Annual%20report%202024.pdf/cd8d130f-a169-47c6-46a3-ddbe66b98302"
+  },
+  {
+   "period": "2025-12",
+   "label": "cuối 2025",
+   "lending_min": 6.7,
+   "lending_max": 9.0,
+   "dep_1_6m": [
+    3.8,
+    4.5
+   ],
+   "dep_6_12m": [
+    4.7,
+    5.9
+   ],
+   "dep_12_24m": [
+    5.0,
+    6.4
+   ],
+   "dep_over_24m": [
+    6.8,
+    6.8
+   ],
+   "source_title": "Developments of interest rates applied by credit institutions (December 2025), NHNN đăng 26/01/2026",
+   "official_url": "https://sbv.gov.vn/documents/20117/4261304/Dien+bien+lai+suat+T12%28edited+26.1%29.doc/3b3f924a-3ea4-2bfc-b7ba-fc14309fb108",
+   "page_url": "https://sbv.gov.vn/en/w/developments-of-interest-rates-applied-by-credit-institutions-december-2025-"
+  },
+  {
+   "period": "2026-09",
+   "label": "09/2026 (mới nhất)",
+   "lending_min": 8.4,
+   "lending_max": 10.9,
+   "dep_1_6m": [
+    4.1,
+    4.6
+   ],
+   "dep_6_12m": [
+    6.6,
+    8.1
+   ],
+   "dep_12_24m": [
+    6.2,
+    7.8
+   ],
+   "dep_over_24m": [
+    7.4,
+    8.2
+   ],
+   "source_title": "Developments of interest rates applied by credit institutions (September 2026), NHNN đăng 26/10/2026",
+   "official_url": "https://sbv.gov.vn/documents/20117/0/DBLS+T9.pdf/1d1e2214-1953-e452-2832-658349836326",
+   "page_url": "https://sbv.gov.vn/en/w/developments-of-interest-rates-applied-by-credit-institutions-september-2026-"
+  }
+ ]
+}

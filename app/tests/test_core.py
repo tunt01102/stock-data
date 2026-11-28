@@ -286,6 +286,33 @@ class TestBankRates(TempData):
         self.assertIn("bank", dict(macro.TASKS))
 
 
+class TestSbvBankRanges(TempData):
+    """Curated SBV rate ranges: ranges only, every row cites an SBV document."""
+    SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "data", "macro", "curated_sbv_bank_ranges.json")
+
+    def test_table_is_consistent(self):
+        d = json.load(open(self.SRC, encoding="utf-8"))
+        rows = d["rows"]
+        self.assertEqual([r["period"] for r in rows], sorted(r["period"] for r in rows))
+        self.assertGreaterEqual(rows[-1]["period"], "2025-12")       # reaches past World Bank's 2023
+        for r in rows:
+            self.assertIn("sbv.gov.vn", r["official_url"], r["period"])
+            pairs = [(r["lending_min"], r["lending_max"])] + [tuple(r[k]) for k in
+                     ("dep_1_6m", "dep_6_12m", "dep_12_24m", "dep_over_24m") if r[k]]
+            for lo, hi in pairs:
+                if lo is not None:
+                    self.assertTrue(0 < lo <= hi < 20, (r["period"], lo, hi))
+            self.assertNotIn("average", r)   # SBV publishes no single average: never store one
+
+    def test_macro_payload_carries_ranges(self):
+        from core import macro
+        shutil.copy(self.SRC, store.path("macro", "curated_sbv_bank_ranges.json"))
+        m = macro.load_all()
+        self.assertEqual(m["bank_ranges"]["rows"][-1]["period"],
+                         json.load(open(self.SRC, encoding="utf-8"))["rows"][-1]["period"])
+
+
 class TestFreshness(TempData):
     def test_expected_session(self):
         tz = prices.VN_TZ
