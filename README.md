@@ -46,9 +46,9 @@
 | Tab | Dùng để |
 |---|---|
 | **Tổng quan** | Bảng 55 mã: giá mở/đóng cửa, % tăng giảm, các chỉ số tài chính. Bấm tiêu đề cột để sắp xếp. Bấm vào một dòng để xem chi tiết mã đó. |
-| **Phân tích mã** | Biểu đồ giá từ 2018, đường trung bình động, so với VN-Index, và 9 biểu đồ chỉ số tài chính theo quý. |
+| **Phân tích mã** | Biểu đồ giá từ 2018, đường trung bình động, so với VN-Index và chỉ số ngành BĐS VNREAL, và 9 biểu đồ chỉ số tài chính theo quý. |
 | **So sánh** | Chọn tối đa 8 mã để so sánh mức tăng/giảm trên cùng một biểu đồ. |
-| **Vĩ mô** | Lạm phát, lãi suất Ngân hàng Nhà nước, VN-Index, GDP, tỷ giá, giá vàng, các luật/nghị định về bất động sản. |
+| **Vĩ mô** | Lạm phát, lãi suất Ngân hàng Nhà nước, lãi suất cho vay/tiền gửi bình quân của ngân hàng thương mại, VN-Index, VNREAL (chỉ số ngành BĐS trên HOSE), GDP, tỷ giá, giá vàng, các luật/nghị định về bất động sản. |
 | **Tải dữ liệu** | Tải file CSV (mở bằng Excel) cho 1 mã, một nhóm, hoặc tất cả. |
 | **Cài đặt** | Đổi ngôn ngữ, nhập API key AI (không bắt buộc). |
 | **Giải thích chỉ số** | Công thức và ý nghĩa của từng chỉ số, viết dễ hiểu. |
@@ -97,9 +97,11 @@ Key chỉ được lưu trên máy bạn và chỉ gửi tới nhà cung cấp A
 | Dữ liệu | Nguồn chính | Nguồn đối chiếu |
 |---|---|---|
 | Giá cổ phiếu, VN-Index | VNDirect | SSI, VPS, CafeF, DNSE |
+| VNREAL (chỉ số ngành BĐS HOSE) | VNDirect | SSI, VPS (DNSE không có mã này) |
 | Báo cáo tài chính theo quý | VNDirect | – |
 | Lạm phát (CPI) | **Cục Thống kê** (nso.gov.vn), thông cáo hằng tháng – đủ 106/106 tháng từ 2018 | IMF, World Bank |
 | Lãi suất điều hành, liên ngân hàng | **Ngân hàng Nhà nước** (sbv.gov.vn) | bảng các quyết định điều chỉnh từ 2018 |
+| Lãi suất cho vay, tiền gửi bình quân (theo năm) | World Bank (số liệu gốc IMF IFS, từ NHNN); thường chậm 1–3 năm | – (chưa có nguồn thứ hai) |
 | Tỷ giá | **Ngân hàng Nhà nước** (tỷ giá trung tâm hằng ngày từ 2018) | IMF, World Bank, Vietcombank |
 | GDP | **Cục Thống kê** (thông cáo quý) | World Bank |
 | Giá vàng | **Chỉ số giá vàng của Cục Thống kê** | Giá vàng miếng SJC (qua webgia.com), giá thế giới (IMF) |

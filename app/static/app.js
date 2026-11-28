@@ -389,9 +389,13 @@ function drawStock() {
   const idx = Object.fromEntries(d.index.date.map((x, i) => [x, +d.index.close[i]]));
   const lab2 = lab.filter(x => idx[x]); const a0 = adj[dates.indexOf(lab2[0])], i0 = idx[lab2[0]];
   const amap = Object.fromEntries(dates.map((x, i) => [x, adj[i]]));
-  mkChart("cRel", { type: "line", data: { labels: lab2, datasets: [
+  const sec = d.sector ? Object.fromEntries(d.sector.date.map((x, i) => [x, +d.sector.close[i]])) : {};
+  const s0 = sec[lab2.find(x => sec[x])];  // VNREAL may miss a session: leave a gap, never guess
+  const rel = [
     { label: meta.ticker, data: lab2.map(x => 100 * amap[x] / a0), borderColor: C[0] },
-    { label: "VN-Index", data: lab2.map(x => 100 * idx[x] / i0), borderColor: C[1] }] },
+    { label: "VN-Index", data: lab2.map(x => 100 * idx[x] / i0), borderColor: C[1] }];
+  if (s0) rel.push({ label: "VNREAL", data: lab2.map(x => sec[x] ? 100 * sec[x] / s0 : null), borderColor: C[2], spanGaps: true });
+  mkChart("cRel", { type: "line", data: { labels: lab2, datasets: rel },
     options: { scales: { x: timeAxis(6) }, plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 1)}` } } } } });
   drawFund();
   drawXcheck();
@@ -493,6 +497,10 @@ async function renderMacro() {
   const fxPrev = (M.fx || []).slice().reverse().find(r => r.xcheck && r.xcheck !== "NA");
   const sbvLive = M.sbv_live || null, cen = sbvLive && sbvLive.fx && sbvLive.fx.central_rate ? sbvLive.fx : null;
   const fxDiff = fxT && fxL ? (fxT.transfer / +fxL.value - 1) * 100 : null;
+  const reL = M.vnreal_last, vnreal = M.vnreal || [];
+  const bank = M.bank_rates || [], bankL = last(bank);
+  const reYtd = (() => { const y = today.slice(0, 4), prev = vnreal.filter(r => r.period < y + "-01"); const b = last(prev);
+    return reL && b ? (+reL.close / b.value - 1) * 100 : null; })();
   grid.innerHTML = [
     card("cpi", t("mk_cpi"), staleNote("nso", cpiL && cpiL.period, 99) + staleNote("cpi", cpiL && cpiL.period, 3) +
       `<div class="kv"><span>${t("latest")}: <b>${cpiL ? num(cpiL.value, 2) + "%" : "–"}</b> (${cpiL ? cpiL.period : "–"})</span><span>${t("xcheck")}: ${xbadge(cpiL && cpiL.xcheck)}</span></div>`,
@@ -510,6 +518,19 @@ async function renderMacro() {
     card("vnindex", t("mk_vnindex"), (M.fresh.stale && M.vnindex_last ? `<div class="banner">${t("stale_banner", { d: dmy(M.vnindex_last.date), e: dmy(M.fresh.expected) })}</div>` : "") + `<div class="kv"><span>${t("latest")}: <b>${M.vnindex_last ? num(M.vnindex_last.close, 2) : "–"}</b> (${M.vnindex_last ? dmy(M.vnindex_last.date) : "–"})</span>
       <span>${t("xcheck")}: ${xbadge(M.vnindex_last && M.vnindex_last.xcheck)}</span></div>`,
       `<p class="caption">${t("source")}: ${link("https://dchart.vndirect.com.vn/?symbol=VNINDEX", "VNDirect")} · ${LANG === "vi" ? "đối chiếu" : "checked vs"} ${link("https://iboard.ssi.com.vn/", "SSI")}, ${link("https://banggia.dnse.com.vn/", "DNSE")} · ${link("https://www.hsx.vn/", "HOSE")}</p>`),
+    card("vnreal", t("mk_vnreal"), (M.fresh.stale && reL ? `<div class="banner">${t("stale_banner", { d: dmy(reL.date), e: dmy(M.fresh.expected) })}</div>` : "") +
+      `<div class="kv"><span>${t("latest")}: <b>${reL ? num(reL.close, 2) : "–"}</b> (${reL ? dmy(reL.date) : "–"})</span>
+      ${reYtd != null ? `<span>${LANG === "vi" ? "Từ đầu năm" : "YTD"}: <b>${num(reYtd, 2)}%</b></span>` : ""}
+      <span>${t("xcheck")}: ${xbadge(reL && reL.xcheck)}</span></div>`,
+      `<h4 style="margin:10px 0 4px">${t("vs_vnindex")}</h4><div class="chartbox"><canvas id="cm_vnreal2"></canvas></div>
+       <p class="caption">${t("source")}: ${link(M.links.vnreal, "VNDirect")} · ${LANG === "vi" ? "đối chiếu" : "checked vs"} ${link("https://iboard.ssi.com.vn/", "SSI")}, ${link("https://banggia.vps.com.vn/", "VPS")} · ${link("https://www.hsx.vn/", "HOSE")}</p>`),
+    card("bank", t("mk_bank"), (st.bank && !st.bank.ok ? `<div class="banner">${t("mk_err", { e: esc(st.bank.error || ""), p: bankL ? bankL.period : "–" })}</div>` : "") +
+      `<div class="kv"><span>${t("lending")}: <b>${bankL ? num(bankL.lending, 2) + "%" : "–"}</b></span><span>${t("deposit")}: <b>${bankL ? num(bankL.deposit, 2) + "%" : "–"}</b></span>
+       <span>${t("spread")}: <b>${bankL && bankL.spread !== "" ? num(bankL.spread, 2) + " " + (LANG === "vi" ? "điểm %" : "pp") : "–"}</b></span>
+       <span>${t("year")} ${bankL ? bankL.period : "–"}</span><span>${t("xcheck")}: ${xbadge("NA")}</span></div>`,
+      `<details><summary>${t("rows_by_year")}</summary><table class="grid small"><thead><tr><th>${t("year")}</th><th>${t("lending")}</th><th>${t("deposit")}</th><th>${t("spread")}</th></tr></thead><tbody>${bank.slice().reverse().map(r => `<tr><td>${r.period}</td><td>${num(r.lending, 2)}%</td><td>${num(r.deposit, 2)}%</td><td>${num(r.spread, 2)}</td></tr>`).join("")}</tbody></table></details>
+       <p class="caption">${t("bank_note")}</p>
+       <p class="caption">${t("source")}: ${link(M.links.wb_lend, "World Bank – " + t("lending"))} · ${link(M.links.wb_dep, "World Bank – " + t("deposit"))} (IMF IFS) · ${LANG === "vi" ? "Lãi suất điều hành xem ở thẻ" : "Policy rates: see the card"} "${t("mk_sbv")}"</p>`),
     card("gdp", t("mk_gdp"), staleNote("gdp", gqL ? gqL.period : null, 99) + `<div class="kv"><span>${t("quarterly")}: <b>${gqL ? num(gqL.gdp_yoy_pct, 2) + "%" : "–"}</b> (${gqL ? gqL.period : "–"}) ${gqL ? link(gqL.source_url, "NSO") : ""}</span>
       <span class="badge cur">${t("curated")} · ${t("checked_on", { d: dmy(M.gdp_quarterly && M.gdp_quarterly.as_of) })}</span></div>`,
       `<details><summary>${t("gdp_check")}</summary><table class="grid small"><thead><tr><th>${t("year")}</th><th>World Bank</th><th>NSO</th><th>${t("xcheck")}</th></tr></thead><tbody>${(M.gdp_annual || []).map(r => `<tr><td>${r.period}</td><td>${num(r.value)}%</td><td>${r.xcheck_value ? num(r.xcheck_value) + "%" : "–"}</td><td>${xbadge(r.xcheck)}</td></tr>`).join("")}</tbody></table>
@@ -543,6 +564,20 @@ async function renderMacro() {
     { label: t("redis"), data: months.map(p => rateAt(p, "rediscount_rate")), borderColor: C[1], stepped: true }] },
     options: Object.assign(opt("%", 2), { plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 2)}%` } } } }) });
   mkChart("cm_vnindex", { type: "line", data: { labels: M.vnindex.map(r => r.period), datasets: [{ label: "VN-Index", data: M.vnindex.map(r => r.value), borderColor: C[0] }] }, options: opt("", 2) });
+  mkChart("cm_vnreal", { type: "line", data: { labels: vnreal.map(r => r.period), datasets: [{ label: "VNREAL", data: vnreal.map(r => r.value), borderColor: C[0] }] }, options: opt("", 2) });
+  {  // VNREAL vs VN-Index, both rebased to 100 at the first month both exist
+    const vi = Object.fromEntries((M.vnindex || []).map(r => [r.period, r.value]));
+    const labs = vnreal.map(r => r.period).filter(p => vi[p] != null);
+    const re = Object.fromEntries(vnreal.map(r => [r.period, r.value]));
+    if (labs.length) mkChart("cm_vnreal2", { type: "line", data: { labels: labs, datasets: [
+      { label: "VNREAL", data: labs.map(p => 100 * re[p] / re[labs[0]]), borderColor: C[0] },
+      { label: "VN-Index", data: labs.map(p => 100 * vi[p] / vi[labs[0]]), borderColor: C[1] }] },
+      options: Object.assign(opt("", 1), { plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 1)}` } } } }) });
+  }
+  mkChart("cm_bank", { type: "line", data: { labels: bank.map(r => r.period), datasets: [
+    { label: t("lending"), data: bank.map(r => r.lending === "" ? null : +r.lending), borderColor: C[0] },
+    { label: t("deposit"), data: bank.map(r => r.deposit === "" ? null : +r.deposit), borderColor: C[1] }] },
+    options: Object.assign(opt("%", 2), { scales: { x: {} }, plugins: { legend: { display: true }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${num(c.parsed.y, 2)}%` } } } }) });
   mkChart("cm_gdp", { type: "bar", data: { labels: gq.map(r => r.period), datasets: [{ label: "GDP YoY", data: gq.map(r => r.gdp_yoy_pct), backgroundColor: gq.map(r => r.gdp_yoy_pct < 0 ? css("--s8") : C[0]), borderRadius: 2, maxBarThickness: 14 }] }, options: opt("%", 2) });
   mkChart("cm_fx", { type: "line", data: { labels: M.fx.map(r => r.period), datasets: [{ label: "VND/USD", data: M.fx.map(r => r.value === "" ? null : +r.value), borderColor: C[0] }] }, options: opt("", 0) });
   const sjcMap = Object.fromEntries(sjcRows.map(r => [r.period, +r.value]));
@@ -613,7 +648,7 @@ async function askAI(boxQ, boxA, body) {
 
 /* ================= GLOSSARY ================= */
 function renderGlossary() {
-  const order = ["close", "open", "adj", "volume", "chg", "ytd", "cagr", "vol", "mdd", "beta", "ma", "w52", "da", "de", "ta", "rg", "ca", "roa", "roe", "eps", "pe", "cpi", "sbv", "vnindex", "gdp", "fx", "gold"];
+  const order = ["close", "open", "adj", "volume", "chg", "ytd", "cagr", "vol", "mdd", "beta", "ma", "w52", "da", "de", "ta", "rg", "ca", "roa", "roe", "eps", "pe", "cpi", "sbv", "bank", "vnindex", "vnreal", "gdp", "fx", "gold"];
   const intro = LANG === "vi" ? `<div class="gl"><h4>Cách đọc dữ liệu</h4><ul>
     <li>Giá cổ phiếu tính bằng <b>nghìn đồng</b> (29,5 = 29.500 đ). Số liệu tài chính tính bằng đồng, hiển thị theo <b>tỷ đồng</b>.</li>
     <li><b>Giá gốc</b> là giá giao dịch thực tế; <b>giá điều chỉnh</b> loại bỏ ảnh hưởng của cổ tức/chia tách. Các % tăng giảm dùng giá điều chỉnh.</li>
@@ -669,6 +704,7 @@ function bind() {
     const all = dlSel.size === S.overview.tickers.length; download(`/api/download?kind=${$("#dlKind").value}&tickers=${all ? "ALL" : [...dlSel].join(",")}`); };
   $("#dlMacro").onclick = () => download("/api/download?kind=macro");
   $("#dlIndex").onclick = () => download("/api/download?kind=prices&tickers=VNINDEX");
+  $("#dlVnreal").onclick = () => download("/api/download?kind=prices&tickers=VNREAL");
   $("#setSave").onclick = () => saveSettings();
   $("#setTest").onclick = async () => { await saveSettings(); $("#setMsg").textContent = t("ai_wait");
     try { const r = await post("/api/ai", { question: LANG === "vi" ? "Trả lời đúng 1 câu: kết nối thành công." : "Reply in one sentence: connection works.", lang: LANG }); $("#setMsg").textContent = "✓ " + r.model + ": " + r.answer.slice(0, 120); }

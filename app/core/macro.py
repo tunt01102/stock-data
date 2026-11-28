@@ -1,7 +1,8 @@
 """Macro indicators for Vietnam from 2018, each with source links and cross-checks.
 
-Automatic: IMF SDMX (CPI, USD/VND, gold), World Bank (annual CPI, GDP, FX),
-VNDirect/SSI/DNSE (VN-Index), Vietcombank (today's USD rate).
+Automatic: IMF SDMX (CPI, USD/VND, gold), World Bank (annual CPI, GDP, FX,
+bank lending/deposit rates),
+VNDirect/SSI/DNSE (VN-Index), VNDirect/SSI/VPS (VNREAL), Vietcombank (today's USD rate).
 Curated (hand-collected, every row cites an official page): SBV policy rates,
 quarterly GDP, real-estate legal documents.
 """
@@ -26,6 +27,9 @@ LINKS = {
     "wb_cpi": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG?locations=VN",
     "wb_gdp": "https://data.worldbank.org/indicator/NY.GDP.MKTP.KD.ZG?locations=VN",
     "wb_fx": "https://data.worldbank.org/indicator/PA.NUS.FCRF?locations=VN",
+    "wb_lend": "https://data.worldbank.org/indicator/FR.INR.LEND?locations=VN",
+    "wb_dep": "https://data.worldbank.org/indicator/FR.INR.DPST?locations=VN",
+    "vnreal": "https://dchart.vndirect.com.vn/?symbol=VNREAL",
     "vcb": "https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/Ty-gia",
     "nso": "https://www.nso.gov.vn/",
     "sbv_rates": "https://www.sbv.gov.vn/vi/l%C3%A3i-su%E1%BA%A5t1",
@@ -240,6 +244,37 @@ def refresh_gdp():
     return rows[-1]["period"] if rows else None
 
 
+# ------------------------------------------------------------------ bank rates
+BANK_COLS = ["period", "lending", "deposit", "spread", "unit", "source", "source_url", "xcheck"]
+BANK_SOURCE = "World Bank (số liệu gốc: IMF IFS)"
+
+
+def build_bank_rates(lending, deposit):
+    """Yearly average lending/deposit rates of Vietnamese banks (%/yr).
+
+    lending, deposit: {year: value} from World Bank FR.INR.LEND / FR.INR.DPST.
+    A year missing in one series keeps an empty cell rather than a guess.
+    xcheck stays NA: no second public source publishes these averages.
+    """
+    rows = []
+    for y in sorted(set(lending) | set(deposit)):
+        le, de = lending.get(y), deposit.get(y)
+        rows.append(dict(period=y, lending=round(le, 4) if le is not None else "",
+                         deposit=round(de, 4) if de is not None else "",
+                         spread=round(le - de, 4) if le is not None and de is not None else "",
+                         unit="%/năm, bình quân năm", source=BANK_SOURCE,
+                         source_url=LINKS["wb_lend"], xcheck="NA"))
+    return rows
+
+
+def refresh_bank_rates():
+    rows = build_bank_rates(_wb("FR.INR.LEND"), _wb("FR.INR.DPST"))
+    if not rows:
+        raise FetchError("World Bank không trả số liệu lãi suất cho vay/tiền gửi")
+    store.write_csv(store.path("macro", "bank_rates.csv"), rows, BANK_COLS)
+    return rows[-1]["period"]
+
+
 # ------------------------------------------------------------------ SJC gold (domestic)
 SJC_PAGE = "https://webgia.com/gia-vang/sjc/{d}.html"
 
@@ -333,7 +368,7 @@ def _sbv():
 
 
 TASKS = [("nso", _nso), ("sbv", _sbv), ("cpi", refresh_cpi), ("fx", refresh_fx), ("gold", refresh_gold), ("sjc", refresh_sjc),
-         ("gdp", refresh_gdp)]
+         ("gdp", refresh_gdp), ("bank", refresh_bank_rates)]
 
 
 def refresh_all(progress=None):
@@ -351,16 +386,21 @@ def refresh_all(progress=None):
     return res
 
 
+def month_end(rows):
+    """Daily index rows -> last session of each month."""
+    monthly = {}
+    for r in rows:
+        monthly[r["date"][:7]] = r
+    return [{"period": k, "value": float(v["close"]), "date": v["date"], "xcheck": v.get("xcheck")}
+            for k, v in sorted(monthly.items()) if v.get("close") not in (None, "")]
+
+
 def load_all():
     """Everything the Macro tab needs in one payload."""
     rd = lambda n: store.read_csv(store.path("macro", n + ".csv"))
     rj = lambda n: store.read_json(store.path("macro", n + ".json"), None)
     idx = store.load_prices("VNINDEX")
-    monthly = {}
-    for r in idx:
-        monthly[r["date"][:7]] = r  # last session of each month
-    vnindex = [{"period": k, "value": float(v["close"]), "date": v["date"], "xcheck": v.get("xcheck")}
-               for k, v in sorted(monthly.items())]
+    sec = store.load_prices("VNREAL")
     return {
         "cpi": rd("cpi"), "cpi_annual": rj("cpi_annual_check"),
         "fx": rd("fx"), "fx_today": rj("fx_today"),
@@ -368,6 +408,8 @@ def load_all():
         "gdp_quarterly": rj("curated_gdp_quarterly"),
         "sbv": rj("curated_sbv_rates"), "legal": rj("curated_legal"),
         "sbv_live": rj("sbv_live"), "nso_cpi": rd("nso_cpi"),
-        "vnindex": vnindex, "vnindex_last": idx[-1] if idx else None,
+        "vnindex": month_end(idx), "vnindex_last": idx[-1] if idx else None,
+        "vnreal": month_end(sec), "vnreal_last": sec[-1] if sec else None,
+        "bank_rates": rd("bank_rates"),
         "status": store.status().get("macro", {}), "links": LINKS,
     }

@@ -208,6 +208,84 @@ class TestRefresh(TempData):
         self.assertTrue(all(float(r["adj_close"]) == 9 for r in store.load_prices("AAA")))
 
 
+class TestSectorIndex(TempData):
+    """VNREAL: HOSE real-estate sector index, refreshed next to VN-Index."""
+
+    def test_vnreal_is_not_checked_against_dnse(self):
+        # DNSE answers HTTP 400 "invalid symbol" for VNREAL; it must not be asked
+        self.assertEqual(prices.xcheck_sources("VNREAL", index=True), ("SSI", "VPS"))
+        self.assertEqual(prices.xcheck_sources("VNINDEX", index=True), ("DNSE", "SSI"))
+        ds = weekdays("2018-01-01", 3)
+        tv = {d: (1000 + i, 5) for i, d in enumerate(ds)}
+        with mock.patch.object(prices, "fetch_vndirect", return_value=bars(ds, [1000, 1001, 1002])), \
+             mock.patch.object(prices, "fetch_dnse", side_effect=FetchError("HTTP 400: invalid symbol")) as dnse, \
+             mock.patch.object(prices, "fetch_ssi", return_value=tv), \
+             mock.patch.object(prices, "fetch_vps", return_value=tv):
+            r = prices.refresh_ticker("VNREAL", index=True)
+        dnse.assert_not_called()
+        self.assertEqual(r["errors"], {})
+        self.assertEqual((r["xcheck"]["ok"], r["xcheck"]["mismatch"]), (3, 0))
+
+    def test_job_refreshes_vnreal_without_touching_market_status(self):
+        seen = []
+
+        def fake(t, index=False, **kw):
+            seen.append((t, index))
+            last = "2026-11-27" if t == "VNINDEX" else "2026-11-20"
+            return {"ticker": t, "last_date": last, "first_date": "2018-01-02", "rows": 1, "added": 0,
+                    "errors": {}, "ok": True, "xcheck": None, "refreshed_at": "x"}
+        with mock.patch.object(server.store, "tickers", return_value=[]), \
+             mock.patch.object(server.prices, "refresh_ticker", side_effect=fake):
+            job = server.Job()
+            job.state = {"running": True, "done": 0, "total": 0, "current": "", "errors": {}, "log": []}
+            job._run("prices", None)   # synchronous; start() would spawn a thread
+        self.assertEqual(job.state["errors"], {})
+        self.assertEqual(seen[:2], [("VNINDEX", True), ("VNREAL", True)])
+        st = store.status()
+        self.assertEqual(st["market"]["last_date"], "2026-11-27")   # VN-Index alone drives freshness
+        self.assertEqual(st["sector_index"]["last_date"], "2026-11-20")
+
+    def test_stock_payload_and_macro_carry_vnreal(self):
+        ds = weekdays("2018-01-01", 30)
+        for t, c in (("AAA", 10), ("VNINDEX", 1000), ("VNREAL", 900)):
+            store.write_csv(store.price_path(t), bars(ds, [c] * 30), store.PRICE_COLS)
+        p = server.stock_payload("AAA")
+        self.assertEqual(p["sector"]["date"], ds)
+        from core import macro
+        m = macro.load_all()
+        self.assertEqual([r["period"] for r in m["vnreal"]], ["2018-01", "2018-02"])
+        self.assertEqual(m["vnreal"][-1]["date"], ds[-1])
+        self.assertEqual(m["vnreal_last"]["date"], ds[-1])
+        name, data, ctype = server.build_download(["VNREAL"], "prices")
+        self.assertTrue(name.startswith("gia_VNREAL"))
+
+
+class TestBankRates(TempData):
+    def test_build_rows_and_spread(self):
+        from core import macro
+        rows = macro.build_bank_rates({"2022": 8.0133, "2023": 9.323}, {"2022": 3.8175, "2023": 4.781})
+        self.assertEqual([r["period"] for r in rows], ["2022", "2023"])
+        self.assertAlmostEqual(rows[-1]["spread"], 4.542)
+        self.assertEqual(rows[-1]["xcheck"], "NA")   # single source: never claim a cross-check
+
+    def test_missing_year_stays_blank(self):
+        from core import macro
+        rows = macro.build_bank_rates({"2024": 7.0}, {})
+        self.assertEqual((rows[0]["lending"], rows[0]["deposit"], rows[0]["spread"]), (7.0, "", ""))
+
+    def test_refresh_writes_csv_and_macro_payload(self):
+        from core import macro
+        wb = {"FR.INR.LEND": {"2023": 9.323}, "FR.INR.DPST": {"2023": 4.781}}
+        with mock.patch.object(macro, "_wb", side_effect=lambda i: wb[i]):
+            self.assertEqual(macro.refresh_bank_rates(), "2023")
+        got = macro.load_all()["bank_rates"]
+        self.assertEqual((got[0]["period"], float(got[0]["lending"])), ("2023", 9.323))
+        with mock.patch.object(macro, "_wb", return_value={}):
+            with self.assertRaises(FetchError):
+                macro.refresh_bank_rates()
+        self.assertIn("bank", dict(macro.TASKS))
+
+
 class TestFreshness(TempData):
     def test_expected_session(self):
         tz = prices.VN_TZ

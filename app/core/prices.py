@@ -113,6 +113,22 @@ def fetch_cafef(ticker, pages=1):
 
 
 # ------------------------------------------------------------------ cross-check
+FETCHERS = {  # looked up by name at call time so tests can patch fetch_*
+    "DNSE": lambda t, since: fetch_dnse(t, since, index=True),
+    "SSI": lambda t, since: fetch_ssi(t, since),
+    "VPS": lambda t, since: fetch_vps(t, since),
+}
+# DNSE only serves the main indices (VNREAL -> HTTP 400 "invalid symbol"),
+# so sector indices are checked against SSI and VPS like stocks.
+INDEX_XCHECK = {"VNINDEX": ("DNSE", "SSI")}
+
+
+def xcheck_sources(ticker, index=False):
+    if index:
+        return INDEX_XCHECK.get(ticker.upper(), ("SSI", "VPS"))
+    return ("SSI", "VPS")
+
+
 VOL_TOL = 0.02       # 2 % (some sources include odd-lot trades)
 RET_TOL = 0.5        # 0.5 percentage-point difference in daily return
 RAW_TOL = 0.051      # thousand VND (one tick is 0.05 for most HOSE prices)
@@ -228,13 +244,10 @@ def refresh_ticker(ticker, index=False, full=False, crosscheck_sources=True):
     xsum = None
     if new and crosscheck_sources:
         others = {}
-        fetchers = ([("DNSE", lambda: fetch_dnse(ticker, since, index=True)),
-                     ("SSI", lambda: fetch_ssi(ticker, since))] if index else
-                    [("SSI", lambda: fetch_ssi(ticker, since)),
-                     ("VPS", lambda: fetch_vps(ticker, since))])
+        fetchers = [(name, FETCHERS[name]) for name in xcheck_sources(ticker, index)]
         for name, fn in fetchers:
             try:
-                others[name] = fn()
+                others[name] = fn(ticker, since)
             except FetchError as e:
                 errors[name] = str(e)
         raw_ref = None

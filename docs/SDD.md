@@ -45,7 +45,7 @@ server.py (ThreadingHTTPServer, thư viện chuẩn)
   ├─ GET  /api/series?tickers=   chuỗi giá điều chỉnh để so sánh
   ├─ GET  /api/macro             toàn bộ vĩ mô + trạng thái
   ├─ GET  /api/download?kind=prices|fundamentals|both|macro&tickers=A,B|ALL
-  ├─ POST /api/refresh           chạy nền: VN-Index → 55 mã → BCTC → vĩ mô
+  ├─ POST /api/refresh           chạy nền: VN-Index → VNREAL → 55 mã → BCTC → vĩ mô
   ├─ GET  /api/job, /api/status  tiến độ, độ mới dữ liệu
   └─ GET/POST /api/settings, POST /api/ai
 core/
@@ -65,9 +65,10 @@ POST chỉ chấp nhận yêu cầu từ chính trang của app (kiểm tra `Ori
 | File | Nội dung |
 |---|---|
 | `tickers.json` | 55 mã, chuyển một lần từ file Excel |
-| `prices/<MÃ>.csv`, `prices/VNINDEX.csv` | `date,open,high,low,close,volume,value,adj_open,adj_high,adj_low,adj_close,floor,source,xcheck` – giá nghìn đồng |
+| `prices/<MÃ>.csv`, `prices/VNINDEX.csv`, `prices/VNREAL.csv` | `date,open,high,low,close,volume,value,adj_open,adj_high,adj_low,adj_close,floor,source,xcheck` – giá nghìn đồng |
 | `fundamentals/<MÃ>.csv` | theo quý: tổng TS, nợ phải trả, vốn CSH, tiền, doanh thu thuần, LNST, LNST cty mẹ, vốn góp |
 | `macro/cpi.csv, fx.csv, gold.csv, gold_sjc.csv, gdp_annual.csv` | `period,value,unit,source,source_url,xcheck_value,xcheck_source,xcheck` |
+| `macro/bank_rates.csv` | `period,lending,deposit,spread,unit,source,source_url,xcheck` – %/năm, bình quân năm |
 | `macro/curated_*.json` | bảng thủ công có link (lãi suất NHNN, GDP quý, văn bản pháp luật) |
 | `status.json` | lần làm mới, lỗi theo nguồn, ngày dữ liệu cuối |
 | `settings.json` | ngôn ngữ, API key (chỉ trên máy; không đóng gói vào bản phát hành) |
@@ -83,9 +84,11 @@ POST chỉ chấp nhận yêu cầu từ chính trang của app (kiểm tra `Ori
 | Giá 55 mã | VNDirect finfo (giá gốc + điều chỉnh) | SSI iBoard, VPS, CafeF (giá gốc 30 phiên gần nhất) | KL khớp lệnh lệch ≤ 2% (lô lẻ); % ngày khớp với giá điều chỉnh **hoặc** giá gốc (≤ 0,5 điểm %) vì mỗi nguồn điều chỉnh cổ tức khác nhau; giá gốc = CafeF (± 1 bước giá) |
 | Dự phòng khi VNDirect lỗi | CafeF (giá gốc + điều chỉnh) | SSI, VPS | như trên |
 | VN-Index | VNDirect | DNSE (Entrade), SSI | điểm đóng cửa lệch ≤ 0,1% |
+| VNREAL (chỉ số ngành BĐS HOSE) | VNDirect (`vnmarket_prices`, 02/01/2018 → nay, 2.220 phiên khi thêm ngày 29/11/2026) | SSI, VPS (DNSE trả HTTP 400 "invalid symbol" nên không dùng) | điểm đóng cửa lệch ≤ 0,1%; khi thêm: 2.200/2.216 phiên khớp, 16 phiên lệch đều chỉ lệch một nguồn (nguồn kia vẫn khớp VNDirect) |
 | Lạm phát CPI (tháng) | **Cục Thống kê – nso.gov.vn**: thông cáo "Chỉ số giá tiêu dùng, chỉ số giá vàng và chỉ số giá đô la Mỹ" hằng tháng, đọc qua API WordPress của trang; tháng nào thông cáo giá không nêu số so cùng kỳ thì đọc từ báo cáo KT-XH cùng tháng; còn thiếu thì tính từ chính số liệu NSO: (1+yoy[t]) = (1+yoy[t−1])·(1+mom[t])/(1+mom[t−12]). Kết quả: 106/106 tháng từ NSO (101 số công bố + 5 số tính từ số liệu NSO) | IMF SDMX (chỉ để đối chiếu); World Bank (bình quân năm) | ≤ 0,1 điểm %. Hiện 105/105 tháng có IMF đều khớp (số tự tính lệch ≤ 0,01) |
 | Lãi suất điều hành | **sbv.gov.vn** (đọc trực tiếp mức đang áp dụng, số quyết định, liên ngân hàng qua đêm) + bảng các lần điều chỉnh từ 2018 | baochinhphu.vn / sbv.gov.vn cho từng quyết định (11/11) | mức trên sbv.gov.vn phải khớp dòng cuối của bảng |
 | GDP | Thông cáo NSO (quý, thủ công) | World Bank (năm) | ≤ 0,2 điểm % |
+| Lãi suất cho vay / tiền gửi bình quân của ngân hàng thương mại | World Bank `FR.INR.LEND`, `FR.INR.DPST` (số liệu gốc IMF IFS), theo năm 2018–2023 | không có: IMF SDMX `MFS_IR` không có số liệu Việt Nam (kiểm tra 29/11/2026), NHNN không công bố chuỗi này dạng dữ liệu | xcheck = NA |
 | Tỷ giá USD/VND | **sbv.gov.vn – tỷ giá trung tâm hằng ngày 02/01/2018 → nay** qua API của trang "Biểu đồ tỷ giá trung tâm" (2.180 ngày; bình quân tháng 104/107 tháng. Cơ sở dữ liệu công khai của NHNN không có thông báo 01–03/2025 – đã kiểm tra dữ liệu thô 2.500 bản ghi – nên 3 tháng này để trống trong chuỗi chính, ghi "NHNN không công bố"; số IMF (do NHNN báo cáo) chỉ hiện ở cột đối chiếu. Ngày lấy theo trường NgayBatDau vì một số tiêu đề ghi sai năm) | IMF bình quân tháng (≤ 1%; 100/100 tháng khớp), Vietcombank (trong biên độ ±5%), World Bank (năm) | Tường lửa NHNN chặn khi gọi dồn dập: app chỉ gọi 1 request mỗi lần làm mới; lịch sử đã đóng gói sẵn |
 | Giá vàng | **Chỉ số giá vàng của Cục Thống kê** (% so cùng kỳ, 95/100 tháng) – chỉ số chính thức | Giá vàng miếng SJC (webgia.com dẫn SJC; sjc.com.vn chặn truy cập tự động) và giá thế giới IMF quy đổi – để tham chiếu | Chỉ số NSO đo vàng nhẫn/trang sức nên khác SJC (2022, 2024 phí chênh vàng miếng biến động mạnh): hiển thị cạnh nhau, không gắn LECH |
 | Văn bản pháp luật | bảng thủ công, link chính thống **vanban.chinhphu.vn / congbao.chinhphu.vn / Bộ Tư pháp** (22/22 văn bản) | LuatVietnam (bản tham khảo) | mọi link kiểm tra HTTP 200 và có số hiệu văn bản |
@@ -121,10 +124,11 @@ Kết quả đối chiếu thực tế lúc đóng gói: 98,6% số phiên giá 
 ## 10. Hạn chế đã biết
 
 - Nguồn giá (VNDirect, SSI, VPS, CafeF) và vàng SJC (webgia.com) là API/trang công khai không chính thức, có thể đổi định dạng. App ghi rõ lỗi và chuyển nguồn dự phòng khi có thể.
+- Lãi suất cho vay/tiền gửi bình quân chỉ có theo năm và chậm (World Bank mới có đến 2023), một nguồn duy nhất, không phải lãi suất niêm yết của từng ngân hàng.
 - Lãi suất NHNN, GDP quý, văn bản pháp luật là bảng thủ công (kiểm tra ngày 09/11/2026), không tự cập nhật. Số GDP quý là số công bố lần đầu.
 - Bản Windows được kiểm thử tự động trên máy Windows thật của GitHub Actions (`.github/workflows/test.yml`): build gói, chạy unit test bằng Python đi kèm, mở app bằng file `.bat`, chờ tự làm mới, gọi mọi API và tải CSV/ZIP. Runtime Windows có sẵn vcruntime140.dll nên không cần VC++ Redistributable.
 - AI: chưa thử với key thật (người dùng chọn không cung cấp key, 10/11/2026). Đã kiểm chứng tối đa khi không có key: gọi API thật của Claude, OpenAI, Gemini bằng key giả → cả ba trả lỗi xác thực (401/400 "API key not valid"), tức endpoint, header và định dạng request được chấp nhận, và không lộ key trong thông báo lỗi; unit test đọc phản hồi thành công theo đúng cấu trúc của từng nhà cung cấp (kể cả trường hợp Claude từ chối). Tên model OpenAI/Gemini mặc định sửa được trong Cài đặt.
-- Nguồn chính thống đã dùng trực tiếp: nso.gov.vn (CPI 106/106 tháng, chỉ số giá vàng 100/100, chỉ số giá USD, GDP), sbv.gov.vn (lãi suất, tỷ giá trung tâm 104/107 tháng), vanban.chinhphu.vn/congbao.chinhphu.vn/Bộ Tư pháp/baochinhphu.vn (22/22 văn bản, 11/11 quyết định lãi suất). Mọi số liệu chính trong tab Vĩ mô đều từ nguồn Nhà nước. IMF, World Bank, Vietcombank và giá vàng miếng SJC chỉ là kênh đối chiếu (yêu cầu gốc: "đối chiếu chéo một số kênh uy tín"). Tỷ giá 01–03/2025 để trống vì NHNN không công bố trong cơ sở dữ liệu công khai; giá SJC (sjc.com.vn chặn mọi truy cập tự động bằng Cloudflare, kể cả từ máy chủ GitHub; lấy qua webgia.com).
+- Nguồn chính thống đã dùng trực tiếp: nso.gov.vn (CPI 106/106 tháng, chỉ số giá vàng 100/100, chỉ số giá USD, GDP), sbv.gov.vn (lãi suất, tỷ giá trung tâm 104/107 tháng), vanban.chinhphu.vn/congbao.chinhphu.vn/Bộ Tư pháp/baochinhphu.vn (22/22 văn bản, 11/11 quyết định lãi suất). Mọi số liệu chính trong tab Vĩ mô đều từ nguồn Nhà nước, trừ lãi suất cho vay/tiền gửi bình quân (World Bank, số liệu gốc IMF IFS) và VNREAL (VNDirect, như VN-Index). IMF, World Bank, Vietcombank và giá vàng miếng SJC chỉ là kênh đối chiếu (yêu cầu gốc: "đối chiếu chéo một số kênh uy tín"). Tỷ giá 01–03/2025 để trống vì NHNN không công bố trong cơ sở dữ liệu công khai; giá SJC (sjc.com.vn chặn mọi truy cập tự động bằng Cloudflare, kể cả từ máy chủ GitHub; lấy qua webgia.com).
 - Lần đầu mở trên macOS/Windows sẽ có cảnh báo "nhà phát triển không xác định" vì không ký số; HUONG_DAN.txt có hướng dẫn.
 
 ## 11. Giao diện bảng Tổng quan
@@ -134,7 +138,7 @@ Kết quả đối chiếu thực tế lúc đóng gói: 98,6% số phiên giá 
 
 ## 12. Kiểm thử đã chạy
 
-- 32 unit test, gồm bộ đọc thông cáo NSO (nhiều kiểu câu qua các năm, chữ Unicode tách, số bị chèn dấu cách) và trang NHNN (`python -m unittest discover -s tests`): gộp dữ liệu, đối chiếu (lô lẻ, ngày chia cổ tức, VN-Index), chỉ số giá và BCTC (so với giá trị tính tay), làm mới tăng dần, dự phòng CafeF, mất mạng giữ dữ liệu cũ, tải lại khi có cổ tức, độ mới dữ liệu/ngày lễ, xuất CSV/ZIP, ẩn API key, quy đổi đơn vị giá vàng.
+- 47 unit test (6 test mới cho VNREAL và lãi suất ngân hàng, đã thấy đỏ khi bỏ thay đổi), gồm bộ đọc thông cáo NSO (nhiều kiểu câu qua các năm, chữ Unicode tách, số bị chèn dấu cách) và trang NHNN (`python -m unittest discover -s tests`): gộp dữ liệu, đối chiếu (lô lẻ, ngày chia cổ tức, VN-Index), chỉ số giá và BCTC (so với giá trị tính tay), làm mới tăng dần, dự phòng CafeF, mất mạng giữ dữ liệu cũ, tải lại khi có cổ tức, độ mới dữ liệu/ngày lễ, xuất CSV/ZIP, ẩn API key, quy đổi đơn vị giá vàng.
 - Smoke test API thật và tải toàn bộ 55 mã + vĩ mô: không lỗi.
 - Kiểm tra giao diện bằng trình duyệt thật (Playwright/Chrome): 7 tab, tiếng Việt/Anh, sáng/tối, màn hình 1400px và 390px, tải CSV/ZIP. Không có lỗi JavaScript.
 - Giả lập mất mạng: khung đỏ hiện đúng ngày dữ liệu cuối; từng thẻ vĩ mô báo lỗi riêng.

@@ -25,6 +25,7 @@ from core.net import FetchError  # noqa: E402
 
 STATIC = os.path.join(store.APP_DIR, "static")
 INDEX = "VNINDEX"
+SECTOR_INDEX = "VNREAL"  # HOSE real-estate sector index
 VERSION = "1.0.0"
 
 
@@ -66,7 +67,7 @@ class Job:
             tickers = tickers or all_t
             steps = []
             if what in ("prices", "all"):
-                steps += [("index", INDEX)] + [("price", t) for t in tickers]
+                steps += [("index", INDEX), ("sector", SECTOR_INDEX)] + [("price", t) for t in tickers]
             if what in ("fundamentals", "all"):
                 steps += [("fund", t) for t in tickers]
             if what in ("macro", "all"):
@@ -74,7 +75,7 @@ class Job:
             self._set(total=len(steps))
             fails = 0
             for i, (kind, t) in enumerate(steps):
-                if fails >= 3 and kind in ("price", "fund", "index"):
+                if fails >= 3 and kind in ("price", "fund", "index", "sector"):
                     # three tickers in a row got nothing: most likely offline
                     self._err("Mạng", "Dừng tải giá/BCTC: 3 mã liên tiếp lỗi kết nối. Kiểm tra internet rồi bấm Làm mới lại.")
                     continue
@@ -87,6 +88,11 @@ class Job:
                             "last_date": r["last_date"], "ok": r["ok"] or not r["errors"],
                             "checked_at": now_iso(), "errors": r["errors"]})
                         self._report(INDEX, r)
+                    elif kind == "sector":
+                        # VNREAL: own status section; VN-Index alone decides freshness
+                        r = prices.refresh_ticker(SECTOR_INDEX, index=True)
+                        store.update_status("sector_index", slim(r))
+                        self._report(SECTOR_INDEX, r)
                     elif kind == "price":
                         r = prices.refresh_ticker(t)
                         store.update_status("prices", {t: slim(r)})
@@ -189,6 +195,7 @@ def stock_payload(t):
     meta = next((x for x in store.tickers() if x["ticker"] == t), {"ticker": t})
     rows = store.load_prices(t)
     idx = store.load_prices(INDEX)
+    sec = store.load_prices(SECTOR_INDEX)
     pm = analysis.price_metrics(rows, idx)
     fs = analysis.fundamental_series(store.load_fund(t), rows)
     xc = {"ok": 0, "mismatch": 0, "na": 0, "examples": []}
@@ -208,6 +215,7 @@ def stock_payload(t):
         "fund_latest": analysis.latest_fundamentals(fs, pm.get("close")),
         "prices": {c: [r.get(c) for r in rows] for c in cols},
         "index": {"date": [r["date"] for r in idx], "close": [r["close"] for r in idx]},
+        "sector": {"date": [r["date"] for r in sec], "close": [r["close"] for r in sec]},
         "xcheck": xc, "status": store.status().get("prices", {}).get(t, {}),
         "fund_status": store.status().get("fundamentals", {}).get(t, {}),
         "sources": {k: v.format(t=t) for k, v in prices.SOURCES.items()},
@@ -285,7 +293,7 @@ def ai_context(body):
                           ensure_ascii=False, default=str)
     m = macro.load_all()
     small = {k: (v[-24:] if isinstance(v, list) else v) for k, v in m.items()
-             if k in ("cpi", "fx", "gold", "gdp_annual", "vnindex")}
+             if k in ("cpi", "fx", "gold", "gdp_annual", "vnindex", "vnreal", "bank_rates")}
     small["sbv"] = (m.get("sbv") or {}).get("rows")
     small["gdp_quarterly"] = ((m.get("gdp_quarterly") or {}).get("rows") or [])[-12:]
     return json.dumps(small, ensure_ascii=False, default=str)
@@ -358,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, ai.public_settings())
             if p == "/api/download":
                 kind = q.get("kind", "prices")
-                valid = {t["ticker"] for t in store.tickers()} | {INDEX}
+                valid = {t["ticker"] for t in store.tickers()} | {INDEX, SECTOR_INDEX}
                 ts = [t for t in q.get("tickers", "").upper().split(",") if t in valid]
                 if q.get("tickers") == "ALL":
                     ts = [t["ticker"] for t in store.tickers()]
